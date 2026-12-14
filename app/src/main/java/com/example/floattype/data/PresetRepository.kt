@@ -37,7 +37,7 @@ class PresetRepository(
     scope.launch {
       val loaded = withContext(Dispatchers.IO) {
         val prefs = dataStore.data.first()
-        Triple(
+        Pair(
           prefs[Keys.PRESETS_SEEDED] ?: false,
           SettingsJsonCodec.decodePresets(prefs[Keys.PRESETS_JSON]),
         )

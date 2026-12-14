@@ -87,7 +87,7 @@ class TypingEngine(
         currentKeyword = parsed.firstOrNull().orEmpty(),
         currentKeywordIndex = 0,
         currentCharIndex = 0,
-        currentKeywordTotalChars = graphemeCounts.firstOrNull() ?: 0,
+        currentKeywordTotalChars = graphemeCounts.firstOrNull() ?: parsed.firstOrNull()?.let { KeywordParser.splitGraphemes(it).size } ?: 0,
         currentRepeatIteration = 1,
         totalRepeatIterations = repeats,
         elapsedTimeMs = 0L,
