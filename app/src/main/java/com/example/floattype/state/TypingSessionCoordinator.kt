@@ -98,6 +98,7 @@ class TypingSessionCoordinator(private val appContext: Context) {
   }
 
   fun startTyping() {
+    settingsRepository.flushEditorText()
     val text = settingsRepository.editorText.value
     val currentSettings = settingsRepository.settings.value
     val parsed = KeywordParser.parse(text, currentSettings.separators, currentSettings.typingMode)
