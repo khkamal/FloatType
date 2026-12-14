@@ -44,7 +44,7 @@ import com.example.floattype.ui.MainViewModel
 import com.example.floattype.ui.OnboardingScreen
 import com.example.floattype.ui.PresetsHistoryScreen
 import com.example.floattype.ui.SettingsScreen
-import com.example.floattype.components.TopAppHeader
+import com.example.floattype.ui.components.TopAppHeader
 import com.example.floattype.ui.stringsFor
 import com.example.floattype.util.PermissionManager
 import com.example.ui.theme.FloatTypeTheme
