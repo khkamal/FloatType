@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.floattype.model.TypingSettings
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 val Context.floatTypeDataStore: DataStore<Preferences> by preferencesDataStore(name = "floattype_prefs")
 
@@ -30,6 +32,7 @@ class SettingsRepository(
   }
 
   private var editorPersistJob: Job? = null
+  private var settingsPersistJob: Job? = null
 
   private val _settings = MutableStateFlow(TypingSettings())
   val settings: StateFlow<TypingSettings> = _settings.asStateFlow()
@@ -45,14 +48,17 @@ class SettingsRepository(
 
   init {
     scope.launch {
-      val prefs = dataStore.data.first()
-      prefs[Keys.SETTINGS_JSON]?.let {
-        _settings.value = SettingsJsonCodec.decodeSettings(it)
+      val loaded = withContext(Dispatchers.IO) {
+        val prefs = dataStore.data.first()
+        Triple(
+          prefs[Keys.SETTINGS_JSON]?.let(SettingsJsonCodec::decodeSettings) ?: TypingSettings(),
+          prefs[Keys.EDITOR_TEXT] ?: "আমি,আমরা,আমাদের,তোমাদের",
+          prefs[Keys.ONBOARDING_COMPLETED] ?: false,
+        )
       }
-      prefs[Keys.EDITOR_TEXT]?.let {
-        _editorText.value = it
-      }
-      _onboardingCompleted.value = prefs[Keys.ONBOARDING_COMPLETED] ?: false
+      _settings.value = loaded.first
+      _editorText.value = loaded.second
+      _onboardingCompleted.value = loaded.third
       _isLoaded.value = true
     }
   }
@@ -60,18 +66,21 @@ class SettingsRepository(
   fun updateSettings(transform: (TypingSettings) -> TypingSettings) {
     val updated = transform(_settings.value)
     _settings.value = updated
-    scope.launch {
-      dataStore.edit { prefs ->
-        prefs[Keys.SETTINGS_JSON] = SettingsJsonCodec.encodeSettings(updated)
-      }
-    }
+    persistSettings(updated)
   }
 
   fun replaceSettings(newSettings: TypingSettings) {
     _settings.value = newSettings
-    scope.launch {
-      dataStore.edit { prefs ->
-        prefs[Keys.SETTINGS_JSON] = SettingsJsonCodec.encodeSettings(newSettings)
+    persistSettings(newSettings)
+  }
+
+  private fun persistSettings(settings: TypingSettings) {
+    settingsPersistJob?.cancel()
+    settingsPersistJob = scope.launch {
+      delay(250)
+      val encoded = withContext(Dispatchers.IO) { SettingsJsonCodec.encodeSettings(settings) }
+      withContext(Dispatchers.IO) {
+        dataStore.edit { prefs -> prefs[Keys.SETTINGS_JSON] = encoded }
       }
     }
   }
@@ -89,8 +98,8 @@ class SettingsRepository(
     editorPersistJob?.cancel()
     editorPersistJob = scope.launch {
       delay(350)
-      dataStore.edit { prefs ->
-        prefs[Keys.EDITOR_TEXT] = text
+      withContext(Dispatchers.IO) {
+        dataStore.edit { prefs -> prefs[Keys.EDITOR_TEXT] = text }
       }
     }
   }
@@ -99,8 +108,8 @@ class SettingsRepository(
     editorPersistJob?.cancel()
     val text = _editorText.value
     editorPersistJob = scope.launch {
-      dataStore.edit { prefs ->
-        prefs[Keys.EDITOR_TEXT] = text
+      withContext(Dispatchers.IO) {
+        dataStore.edit { prefs -> prefs[Keys.EDITOR_TEXT] = text }
       }
     }
   }
@@ -108,8 +117,8 @@ class SettingsRepository(
   fun setOnboardingCompleted(completed: Boolean) {
     _onboardingCompleted.value = completed
     scope.launch {
-      dataStore.edit { prefs ->
-        prefs[Keys.ONBOARDING_COMPLETED] = completed
+      withContext(Dispatchers.IO) {
+        dataStore.edit { prefs -> prefs[Keys.ONBOARDING_COMPLETED] = completed }
       }
     }
   }

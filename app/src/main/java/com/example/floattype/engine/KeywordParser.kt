@@ -6,6 +6,16 @@ import com.example.floattype.model.TypingMode
 import java.text.BreakIterator
 
 object KeywordParser {
+  private const val LINE_SEPARATOR_PATTERN = "\\r?\\n"
+  private val regexCache = object : LinkedHashMap<String, Regex>(16, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Regex>?): Boolean =
+      size > 64
+  }
+
+  @Synchronized
+  private fun cachedRegex(pattern: String): Regex =
+    regexCache.getOrPut(pattern) { Regex(pattern) }
+
 
   /**
    * Parses raw editor text into an ordered list of keywords/snippets according to the active
@@ -25,7 +35,7 @@ object KeywordParser {
       }
       TypingMode.LINE_BY_LINE -> {
         rawText
-          .split(Regex("\\r?\\n"))
+          .split(cachedRegex(LINE_SEPARATOR_PATTERN))
           .map { if (separators.trimKeywords) it.trim() else it }
           .filter { it.isNotEmpty() }
       }
@@ -56,7 +66,7 @@ object KeywordParser {
             .joinToString(separator = "|") { Regex.escape(it) }
 
         rawText
-          .split(Regex(pattern))
+          .split(cachedRegex(pattern))
           .map { if (separators.trimKeywords) it.trim() else it }
           .filter { it.isNotEmpty() }
       }

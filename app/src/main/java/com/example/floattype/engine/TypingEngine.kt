@@ -43,6 +43,7 @@ class TypingEngine(
 
   private var rawInputText: String = ""
   private var activeKeywords: List<String> = emptyList()
+  private var activeGraphemes: List<List<String>> = emptyList()
   private var currentIndex: Int = 0
   private var currentCharIndex: Int = 0
   private var currentRepeat: Int = 1
@@ -69,6 +70,12 @@ class TypingEngine(
   fun refreshIdleMetrics() {
     val settings = settingsFlow.value
     val parsed = KeywordParser.parse(rawInputText, settings.separators, settings.typingMode)
+    val graphemeCounts =
+      if (settings.typingMode == TypingMode.CHARACTER_BY_CHARACTER) {
+        parsed.map { KeywordParser.splitGraphemes(it).size }
+      } else {
+        emptyList()
+      }
     val repeats = if (settings.repeatEnabled) settings.repeatCount.coerceAtLeast(1) else 1
     val totalItems = parsed.size * repeats
     _progress.value =
@@ -80,11 +87,11 @@ class TypingEngine(
         currentKeyword = parsed.firstOrNull().orEmpty(),
         currentKeywordIndex = 0,
         currentCharIndex = 0,
-        currentKeywordTotalChars = parsed.firstOrNull()?.let { KeywordParser.splitGraphemes(it).size } ?: 0,
+        currentKeywordTotalChars = graphemeCounts.firstOrNull() ?: 0,
         currentRepeatIteration = 1,
         totalRepeatIterations = repeats,
         elapsedTimeMs = 0L,
-        estimatedRemainingTimeMs = estimateRemainingTimeMs(parsed, 0, 0, 1, repeats, settings),
+        estimatedRemainingTimeMs = estimateRemainingTimeMs(parsed, 0, 0, 1, repeats, settings, graphemeCounts),
         statusMessage = if (parsed.isEmpty()) "Enter keywords to begin" else "Ready ($totalItems items)",
       )
   }
@@ -114,6 +121,7 @@ class TypingEngine(
           errorMessage = fieldCheck.reason,
         )
       activeKeywords = parsed
+      activeGraphemes = if (settings.typingMode == TypingMode.CHARACTER_BY_CHARACTER) parsed.map { KeywordParser.splitGraphemes(it) } else emptyList()
       currentIndex = 0
       currentCharIndex = 0
       currentRepeat = 1
@@ -123,6 +131,7 @@ class TypingEngine(
 
     cancelJobOnly()
     activeKeywords = parsed
+    activeGraphemes = if (settings.typingMode == TypingMode.CHARACTER_BY_CHARACTER) parsed.map { KeywordParser.splitGraphemes(it) } else emptyList()
     currentIndex = 0
     currentCharIndex = 0
     currentRepeat = 1
@@ -188,6 +197,7 @@ class TypingEngine(
     currentCharIndex = 0
     currentRepeat = 1
     activeKeywords = emptyList()
+    activeGraphemes = emptyList()
     refreshIdleMetrics()
   }
 
@@ -241,20 +251,15 @@ class TypingEngine(
             val targetPkg = (fieldCheck as? FieldCheckResult.Ready)?.packageName
 
             if (settings.typingMode == TypingMode.CHARACTER_BY_CHARACTER) {
-              val graphemes = KeywordParser.splitGraphemes(keyword)
+              val graphemes = graphemesFor(currentIndex)
               while (currentCharIndex < graphemes.size) {
                 val liveSettings = settingsFlow.value
-                val preCharCheck = adapter.checkFocusedField()
-                if (preCharCheck is FieldCheckResult.Unavailable) {
-                  pauseForError(preCharCheck.reason)
-                  return@launch
-                }
-
+                // appendTextToFocusedField validates focus before insertion; avoid a second tree lookup.
                 emitProgress(
                   state = TypingState.RUNNING,
                   statusMessage = "Typing character ${currentCharIndex + 1}/${graphemes.size}",
                   countdownMs = 0L,
-                  targetPkg = (preCharCheck as? FieldCheckResult.Ready)?.packageName,
+                  targetPkg = targetPkg,
                 )
 
                 val grapheme = graphemes[currentCharIndex]
@@ -400,7 +405,9 @@ class TypingEngine(
     val completed = (((currentRepeat - 1) * activeKeywords.size) + currentIndex).coerceIn(0, totalItems)
     val remaining = (totalItems - completed).coerceAtLeast(0)
     val currentWord = activeKeywords.getOrNull(currentIndex).orEmpty()
-    val totalChars = KeywordParser.splitGraphemes(currentWord).size
+    val totalChars =
+      if (settings.typingMode == TypingMode.CHARACTER_BY_CHARACTER) graphemesFor(currentIndex).size
+      else KeywordParser.splitGraphemes(currentWord).size
     val elapsed =
       accumulatedElapsedMs +
         if (runSegmentStartMs > 0L) (clock() - runSegmentStartMs).coerceAtLeast(0L) else 0L
@@ -426,6 +433,7 @@ class TypingEngine(
             currentRepeat = currentRepeat,
             totalRepeats = totalRepeats,
             settings = settings,
+            graphemeCounts = if (activeGraphemes.size == activeKeywords.size) activeGraphemes.map { it.size } else emptyList(),
           ),
         countdownRemainingMs = countdownMs,
         statusMessage = statusMessage,
@@ -474,6 +482,7 @@ class TypingEngine(
     currentRepeat: Int,
     totalRepeats: Int,
     settings: TypingSettings,
+    graphemeCounts: List<Int> = emptyList(),
   ): Long {
     if (keywords.isEmpty()) return 0L
     val totalItems = keywords.size * totalRepeats
@@ -494,11 +503,12 @@ class TypingEngine(
 
     if (settings.typingMode == TypingMode.CHARACTER_BY_CHARACTER) {
       val charDelay = settings.effectiveCharacterDelayMs
+      val counts = if (graphemeCounts.size == keywords.size) graphemeCounts else keywords.map { KeywordParser.splitGraphemes(it).size }
       var remainingChars = 0
       for (rep in currentRepeat..totalRepeats) {
         val startIdx = if (rep == currentRepeat) currentIndex else 0
         for (i in startIdx until keywords.size) {
-          val charCount = KeywordParser.splitGraphemes(keywords[i]).size
+          val charCount = counts[i]
           remainingChars +=
             if (rep == currentRepeat && i == currentIndex) {
               (charCount - currentCharIndex).coerceAtLeast(0)
@@ -511,6 +521,13 @@ class TypingEngine(
     }
 
     return totalMs.coerceAtLeast(0L)
+  }
+
+  private fun graphemesFor(index: Int): List<String> {
+    if (activeGraphemes.size != activeKeywords.size) {
+      activeGraphemes = activeKeywords.map { KeywordParser.splitGraphemes(it) }
+    }
+    return activeGraphemes.getOrNull(index).orEmpty()
   }
 
   private fun cancelJobOnly() {

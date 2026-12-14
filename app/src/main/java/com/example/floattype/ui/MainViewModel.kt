@@ -26,6 +26,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
   val floatingModeEnabled: StateFlow<Boolean> = coordinator.floatingModeEnabled
   val permissionSnapshot: StateFlow<PermissionSnapshot> = coordinator.permissionSnapshot
   val onboardingCompleted: StateFlow<Boolean> = coordinator.settingsRepository.onboardingCompleted
+  val preferencesLoaded: StateFlow<Boolean> = coordinator.settingsRepository.isLoaded
 
   fun refreshPermissions() {
     coordinator.refreshPermissionSnapshot()

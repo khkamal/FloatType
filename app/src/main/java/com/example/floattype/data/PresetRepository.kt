@@ -13,11 +13,13 @@ import com.example.floattype.model.TypingPreset
 import com.example.floattype.model.TypingSettings
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class PresetRepository(
   private val dataStore: DataStore<Preferences>,
@@ -33,15 +35,24 @@ class PresetRepository(
 
   init {
     scope.launch {
-      val prefs = dataStore.data.first()
-      val seeded = prefs[Keys.PRESETS_SEEDED] ?: false
-      val stored = SettingsJsonCodec.decodePresets(prefs[Keys.PRESETS_JSON])
+      val loaded = withContext(Dispatchers.IO) {
+        val prefs = dataStore.data.first()
+        Triple(
+          prefs[Keys.PRESETS_SEEDED] ?: false,
+          SettingsJsonCodec.decodePresets(prefs[Keys.PRESETS_JSON]),
+        )
+      }
+      val seeded = loaded.first
+      val stored = loaded.second
       if (!seeded && stored.isEmpty()) {
         val defaults = defaultPresets()
         _presets.value = defaults
-        dataStore.edit { editPrefs ->
-          editPrefs[Keys.PRESETS_JSON] = SettingsJsonCodec.encodePresets(defaults)
-          editPrefs[Keys.PRESETS_SEEDED] = true
+        val encoded = withContext(Dispatchers.IO) { SettingsJsonCodec.encodePresets(defaults) }
+        withContext(Dispatchers.IO) {
+          dataStore.edit { editPrefs ->
+            editPrefs[Keys.PRESETS_JSON] = encoded
+            editPrefs[Keys.PRESETS_SEEDED] = true
+          }
         }
       } else {
         _presets.value = stored
@@ -87,9 +98,12 @@ class PresetRepository(
   private fun persist(list: List<TypingPreset>) {
     _presets.value = list
     scope.launch {
-      dataStore.edit { prefs ->
-        prefs[Keys.PRESETS_JSON] = SettingsJsonCodec.encodePresets(list)
-        prefs[Keys.PRESETS_SEEDED] = true
+      val encoded = withContext(Dispatchers.IO) { SettingsJsonCodec.encodePresets(list) }
+      withContext(Dispatchers.IO) {
+        dataStore.edit { prefs ->
+          prefs[Keys.PRESETS_JSON] = encoded
+          prefs[Keys.PRESETS_SEEDED] = true
+        }
       }
     }
   }

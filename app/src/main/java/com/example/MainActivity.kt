@@ -18,6 +18,7 @@ import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -32,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
@@ -80,6 +82,7 @@ private fun FloatTypeRoot(viewModel: MainViewModel) {
   val floatingModeEnabled by viewModel.floatingModeEnabled.collectAsStateWithLifecycle()
   val permissions by viewModel.permissionSnapshot.collectAsStateWithLifecycle()
   val onboardingCompleted by viewModel.onboardingCompleted.collectAsStateWithLifecycle()
+  val preferencesLoaded by viewModel.preferencesLoaded.collectAsStateWithLifecycle()
 
   val strings = remember(settings.language) { stringsFor(settings.language) }
   var selectedTab by rememberSaveable { mutableStateOf(MainTab.EDITOR) }
@@ -100,7 +103,7 @@ private fun FloatTypeRoot(viewModel: MainViewModel) {
     )
 
   FloatTypeTheme(themeMode = settings.themeMode) {
-    val isFirstRunOnboarding = !onboardingCompleted || showOnboardingOverlay
+    val isFirstRunOnboarding = preferencesLoaded && (!onboardingCompleted || showOnboardingOverlay)
     Scaffold(
       modifier = Modifier.fillMaxSize(),
       snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
@@ -139,7 +142,7 @@ private fun FloatTypeRoot(viewModel: MainViewModel) {
         )
       },
       bottomBar = {
-        if (!isFirstRunOnboarding) {
+        if (preferencesLoaded && !isFirstRunOnboarding) {
           NavigationBar {
             NavigationBarItem(
               selected = selectedTab == MainTab.EDITOR,
@@ -170,7 +173,11 @@ private fun FloatTypeRoot(viewModel: MainViewModel) {
       },
     ) { innerPadding ->
       Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-        if (isFirstRunOnboarding) {
+        if (!preferencesLoaded) {
+          Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+          }
+        } else if (isFirstRunOnboarding) {
           OnboardingScreen(
             permissions = permissions,
             showContinueButton = true,

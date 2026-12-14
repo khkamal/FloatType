@@ -98,6 +98,18 @@ class FloatingOverlayService : Service() {
   private var layoutParams: WindowManager.LayoutParams? = null
   private var isExpanded: Boolean = false
   private var lastAppearance: OverlayAppearance = OverlayAppearance()
+  private var lastBubbleDotColor: Int? = null
+  private var lastBubbleLabel: String? = null
+  private var lastPanelThemeLight: Boolean? = null
+  private var lastStatusLabel: String? = null
+  private var lastStatusBgColor: Int? = null
+  private var lastStatusTextColor: Int? = null
+  private var lastKeywordText: String? = null
+  private var lastProgressPercent: Int? = null
+  private var lastCountsText: String? = null
+  private var lastRemainingText: String? = null
+  private var lastWarningMessage: String? = null
+  private var lastRenderedTypingState: TypingState? = null
 
   override fun onCreate() {
     super.onCreate()
@@ -800,13 +812,19 @@ class FloatingOverlayService : Service() {
         TypingState.COMPLETED -> Color.parseColor("#38BDF8")
         TypingState.IDLE -> Color.parseColor("#94A3B8")
       }
-    bubbleDotDrawable?.setColor(dotColor)
-    bubbleLabel?.text =
-      when (progress.state) {
-        TypingState.COUNTDOWN -> "${((progress.countdownRemainingMs + 999) / 1000).coerceAtLeast(1)}s"
-        TypingState.RUNNING -> "${progress.completedKeywords}/${progress.totalKeywords}"
-        else -> "FT"
-      }
+    if (lastBubbleDotColor != dotColor) {
+      bubbleDotDrawable?.setColor(dotColor)
+      lastBubbleDotColor = dotColor
+    }
+    val bubbleText = when (progress.state) {
+      TypingState.COUNTDOWN -> "${((progress.countdownRemainingMs + 999) / 1000).coerceAtLeast(1)}s"
+      TypingState.RUNNING -> "${progress.completedKeywords}/${progress.totalKeywords}"
+      else -> "FT"
+    }
+    if (lastBubbleLabel != bubbleText) {
+      bubbleLabel?.text = bubbleText
+      lastBubbleLabel = bubbleText
+    }
 
     // Panel theme adjustment
     val isLight =
@@ -817,24 +835,27 @@ class FloatingOverlayService : Service() {
           (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) !=
             Configuration.UI_MODE_NIGHT_YES
       }
-    if (isLight) {
-      panelBg?.setColor(Color.parseColor("#F5FFFFFF"))
-      panelBg?.setStroke(dp(1), Color.parseColor("#CBD5E1"))
-      panelKeywordBg?.setColor(Color.parseColor("#0F0F172A"))
-      panelTitleText?.setTextColor(Color.parseColor("#0F172A"))
-      panelKeywordText?.setTextColor(Color.parseColor("#0F172A"))
-      panelCountsText?.setTextColor(Color.parseColor("#334155"))
-      panelRemainingText?.setTextColor(Color.parseColor("#64748B"))
-      panelCollapseBtn?.setTextColor(Color.parseColor("#475569"))
-    } else {
-      panelBg?.setColor(Color.parseColor("#F0111827"))
-      panelBg?.setStroke(dp(1), Color.parseColor("#33FFFFFF"))
-      panelKeywordBg?.setColor(Color.parseColor("#1AFFFFFF"))
-      panelTitleText?.setTextColor(Color.WHITE)
-      panelKeywordText?.setTextColor(Color.WHITE)
-      panelCountsText?.setTextColor(Color.parseColor("#E2E8F0"))
-      panelRemainingText?.setTextColor(Color.parseColor("#94A3B8"))
-      panelCollapseBtn?.setTextColor(Color.parseColor("#CBD5E1"))
+    if (lastPanelThemeLight != isLight) {
+      if (isLight) {
+        panelBg?.setColor(Color.parseColor("#F5FFFFFF"))
+        panelBg?.setStroke(dp(1), Color.parseColor("#CBD5E1"))
+        panelKeywordBg?.setColor(Color.parseColor("#0F0F172A"))
+        panelTitleText?.setTextColor(Color.parseColor("#0F172A"))
+        panelKeywordText?.setTextColor(Color.parseColor("#0F172A"))
+        panelCountsText?.setTextColor(Color.parseColor("#334155"))
+        panelRemainingText?.setTextColor(Color.parseColor("#64748B"))
+        panelCollapseBtn?.setTextColor(Color.parseColor("#475569"))
+      } else {
+        panelBg?.setColor(Color.parseColor("#F0111827"))
+        panelBg?.setStroke(dp(1), Color.parseColor("#33FFFFFF"))
+        panelKeywordBg?.setColor(Color.parseColor("#1AFFFFFF"))
+        panelTitleText?.setTextColor(Color.WHITE)
+        panelKeywordText?.setTextColor(Color.WHITE)
+        panelCountsText?.setTextColor(Color.parseColor("#E2E8F0"))
+        panelRemainingText?.setTextColor(Color.parseColor("#94A3B8"))
+        panelCollapseBtn?.setTextColor(Color.parseColor("#CBD5E1"))
+      }
+      lastPanelThemeLight = isLight
     }
 
     // Status chip
@@ -847,27 +868,53 @@ class FloatingOverlayService : Service() {
         TypingState.ERROR_PAUSED -> Triple("ATTENTION", "#33EF4444", "#F87171")
         TypingState.COMPLETED -> Triple("DONE", "#3306B6D4", "#22D3EE")
       }
-    panelStatusChip?.text = statusLabel
-    panelStatusDrawable?.setColor(Color.parseColor(chipBgColor))
-    panelStatusChip?.setTextColor(Color.parseColor(chipTextColor))
+    if (lastStatusLabel != statusLabel) {
+      panelStatusChip?.text = statusLabel
+      lastStatusLabel = statusLabel
+    }
+    val chipBg = Color.parseColor(chipBgColor)
+    if (lastStatusBgColor != chipBg) {
+      panelStatusDrawable?.setColor(chipBg)
+      lastStatusBgColor = chipBg
+    }
+    val chipText = Color.parseColor(chipTextColor)
+    if (lastStatusTextColor != chipText) {
+      panelStatusChip?.setTextColor(chipText)
+      lastStatusTextColor = chipText
+    }
 
     // Keyword & counts
-    panelKeywordText?.text = progress.currentKeyword.ifEmpty { "No keyword queued" }
+    val keywordText = progress.currentKeyword.ifEmpty { "No keyword queued" }
+    if (lastKeywordText != keywordText) {
+      panelKeywordText?.text = keywordText
+      lastKeywordText = keywordText
+    }
     val pct =
       if (progress.totalKeywords > 0) {
         ((progress.completedKeywords * 100f) / progress.totalKeywords).toInt().coerceIn(0, 100)
       } else {
         0
       }
-    panelProgressBar?.progress = pct
+    if (lastProgressPercent != pct) {
+      panelProgressBar?.progress = pct
+      lastProgressPercent = pct
+    }
     val repeatBadge =
       if (progress.totalRepeatIterations > 1) {
         " • R${progress.currentRepeatIteration}/${progress.totalRepeatIterations}"
       } else {
         ""
       }
-    panelCountsText?.text = "${progress.completedKeywords} / ${progress.totalKeywords}$repeatBadge"
-    panelRemainingText?.text = "Left: ${progress.remainingKeywords}"
+    val countsText = "${progress.completedKeywords} / ${progress.totalKeywords}$repeatBadge"
+    if (lastCountsText != countsText) {
+      panelCountsText?.text = countsText
+      lastCountsText = countsText
+    }
+    val remainingText = "Left: ${progress.remainingKeywords}"
+    if (lastRemainingText != remainingText) {
+      panelRemainingText?.text = remainingText
+      lastRemainingText = remainingText
+    }
 
     // Error / accessibility warning
     val warningMessage =
@@ -877,17 +924,20 @@ class FloatingOverlayService : Service() {
         progress.errorMessage != null -> progress.errorMessage
         else -> null
       }
-    if (warningMessage != null) {
-      panelErrorText?.visibility = View.VISIBLE
-      panelErrorText?.text = warningMessage
-    } else {
-      panelErrorText?.visibility = View.GONE
+    if (lastWarningMessage != warningMessage) {
+      if (warningMessage != null) {
+        panelErrorText?.visibility = View.VISIBLE
+        panelErrorText?.text = warningMessage
+      } else {
+        panelErrorText?.visibility = View.GONE
+      }
+      lastWarningMessage = warningMessage
     }
 
-    // Buttons
+    // Buttons only need updates when the typing state changes.
     val primaryBtn = panelPrimaryBtn
     val stopBtn = panelStopBtn
-    if (primaryBtn != null && stopBtn != null) {
+    if (primaryBtn != null && stopBtn != null && lastRenderedTypingState != progress.state) {
       when (progress.state) {
         TypingState.IDLE,
         TypingState.COMPLETED -> {
@@ -911,6 +961,7 @@ class FloatingOverlayService : Service() {
           stopBtn.alpha = 1f
         }
       }
+      lastRenderedTypingState = progress.state
     }
   }
 

@@ -29,6 +29,8 @@ class AutoTypingAccessibilityService : AccessibilityService() {
   }
 
   private var lastKnownEditableNode: AccessibilityNodeInfo? = null
+  private var lastFocusReady: Boolean? = null
+  private var lastFocusPackage: String? = null
 
   override fun onServiceConnected() {
     super.onServiceConnected()
@@ -40,27 +42,18 @@ class AutoTypingAccessibilityService : AccessibilityService() {
     if (event == null) return
     when (event.eventType) {
       AccessibilityEvent.TYPE_VIEW_FOCUSED,
-      AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
-      AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED,
-      AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> {
-        val node = findFocusedEditableNode()
+      AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
         val coordinator = coordinatorOrNull()
+        val node = findFocusedEditableNode()
         if (node != null) {
           lastKnownEditableNode = node
-          coordinator?.updateFocusedFieldState(
-            ready = true,
-            packageName = node.packageName?.toString(),
-          )
-        } else if (
-          event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
-          event.eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED
-        ) {
-          // Ignore focus events originating from non-editable system/overlay windows unless they took away focus
+          publishFocusState(ready = true, packageName = node.packageName?.toString(), coordinator = coordinator)
+        } else {
+          // System/overlay focus changes do not necessarily mean the target input was lost.
           val pkg = event.packageName?.toString()
-          val isOverlayOrOwnSystem = pkg == "com.android.systemui"
-          if (!isOverlayOrOwnSystem) {
+          if (pkg != "com.android.systemui" && pkg != packageName) {
             lastKnownEditableNode = null
-            coordinator?.updateFocusedFieldState(ready = false, packageName = pkg)
+            publishFocusState(ready = false, packageName = pkg, coordinator = coordinator)
             coordinator?.typingEngine?.onExternalFocusLost(
               "Focused text input was lost or target app changed. Tap the text field and press Resume."
             )
@@ -153,7 +146,6 @@ class AutoTypingAccessibilityService : AccessibilityService() {
         }
         succeeded = node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
         if (succeeded) {
-          node.refresh()
           val selArgs = Bundle().apply {
             putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, newCursor)
             putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, newCursor)
@@ -204,31 +196,33 @@ class AutoTypingAccessibilityService : AccessibilityService() {
   }
 
   private fun findFocusedEditableNode(): AccessibilityNodeInfo? {
-    // 1. Check active window input focus
+    // Reuse the cached focused node first to avoid walking every accessibility window per character.
+    val cached = lastKnownEditableNode
+    if (cached != null && isValidEditableNode(cached) && cached.isFocused) return cached
+
     val activeRoot = rootInActiveWindow
     val activeFocus = activeRoot?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-    if (isValidEditableNode(activeFocus)) {
-      return activeFocus
-    }
+    if (isValidEditableNode(activeFocus)) return activeFocus
 
-    // 2. Check all interactive application windows (helps when floating overlay is present)
     val allWindows = windows ?: emptyList()
     for (window in allWindows) {
       if (window.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) continue
       val root = window.root ?: continue
       val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-      if (isValidEditableNode(focused)) {
-        return focused
-      }
+      if (isValidEditableNode(focused)) return focused
     }
-
-    // 3. Re-validate last known editable node if still focused and attached
-    val cached = lastKnownEditableNode
-    if (cached != null && cached.refresh() && cached.isFocused && isValidEditableNode(cached)) {
-      return cached
-    }
-
     return null
+  }
+
+  private fun publishFocusState(
+    ready: Boolean,
+    packageName: String?,
+    coordinator: com.example.floattype.state.TypingSessionCoordinator?,
+  ) {
+    if (lastFocusReady == ready && lastFocusPackage == packageName) return
+    lastFocusReady = ready
+    lastFocusPackage = packageName
+    coordinator?.updateFocusedFieldState(ready = ready, packageName = packageName)
   }
 
   private fun isValidEditableNode(node: AccessibilityNodeInfo?): Boolean {

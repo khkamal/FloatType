@@ -7,11 +7,13 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.example.floattype.model.KeywordHistoryEntry
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class HistoryRepository(
   private val dataStore: DataStore<Preferences>,
@@ -26,8 +28,11 @@ class HistoryRepository(
 
   init {
     scope.launch {
-      val prefs = dataStore.data.first()
-      _history.value = SettingsJsonCodec.decodeHistory(prefs[Keys.HISTORY_JSON])
+      val loaded = withContext(Dispatchers.IO) {
+        val prefs = dataStore.data.first()
+        SettingsJsonCodec.decodeHistory(prefs[Keys.HISTORY_JSON])
+      }
+      _history.value = loaded
     }
   }
 
@@ -61,8 +66,9 @@ class HistoryRepository(
   private fun persist(list: List<KeywordHistoryEntry>) {
     _history.value = list
     scope.launch {
-      dataStore.edit { prefs ->
-        prefs[Keys.HISTORY_JSON] = SettingsJsonCodec.encodeHistory(list)
+      val encoded = withContext(Dispatchers.IO) { SettingsJsonCodec.encodeHistory(list) }
+      withContext(Dispatchers.IO) {
+        dataStore.edit { prefs -> prefs[Keys.HISTORY_JSON] = encoded }
       }
     }
   }
