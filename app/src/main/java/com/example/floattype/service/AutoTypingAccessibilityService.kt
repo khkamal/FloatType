@@ -122,7 +122,7 @@ class AutoTypingAccessibilityService : AccessibilityService() {
         )
 
       if (autoScroll) {
-        node.performAction(AccessibilityNodeInfo.ACTION_SHOW_ON_SCREEN)
+        node.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.id)
       }
 
       val currentText = extractExistingText(node)
