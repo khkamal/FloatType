@@ -30,8 +30,8 @@ import android.widget.TextView
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.example.floattype.FloatTypeApplication
-import com.example.floattype.MainActivity
-import com.example.floattype.R
+import com.example.MainActivity
+import com.example.R
 import com.example.floattype.model.OverlayAppearance
 import com.example.floattype.model.PermissionSnapshot
 import com.example.floattype.model.ThemeMode
