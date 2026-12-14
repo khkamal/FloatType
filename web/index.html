@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FloatType – Smart Auto Typer (Android Kotlin Project)</title>
+    <style>
+      :root {
+        --bg: #0b1120;
+        --surface: #111827;
+        --surface-2: #1e293b;
+        --border: #334155;
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --primary: #6366f1;
+        --emerald: #10b981;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.5;
+      }
+      header {
+        background: var(--surface);
+        border-bottom: 1px solid var(--border);
+        padding: 16px 24px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .brand { display: flex; align-items: center; gap: 12px; }
+      .logo {
+        width: 42px; height: 42px; border-radius: 12px;
+        background: linear-gradient(135deg, #4f46e5, #0d9488);
+        display: grid; place-items: center; font-weight: 800; color: #fff;
+      }
+      .badge {
+        background: rgba(16, 185, 129, 0.14);
+        color: var(--emerald);
+        border: 1px solid rgba(16, 185, 129, 0.35);
+        padding: 4px 10px;
+        border-radius: 8px;
+        font-size: 12px;
+        font-weight: 600;
+      }
+      main {
+        max-width: 1200px;
+        margin: 24px auto;
+        padding: 0 20px;
+        display: grid;
+        grid-template-columns: 360px 1fr;
+        gap: 20px;
+      }
+      @media (max-width: 900px) {
+        main { grid-template-columns: 1fr; }
+      }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 16px;
+      }
+      h2 { margin: 0 0 8px; font-size: 16px; }
+      p { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+      textarea, input {
+        width: 100%;
+        background: var(--surface-2);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 10px;
+        font-family: inherit;
+        font-size: 14px;
+      }
+      .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+      .chip {
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 4px 8px;
+        font-size: 12px;
+      }
+      .file-list {
+        max-height: 420px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .file-btn {
+        text-align: left;
+        background: transparent;
+        color: var(--muted);
+        border: 1px solid transparent;
+        border-radius: 8px;
+        padding: 6px 8px;
+        font-size: 12px;
+        cursor: pointer;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      .file-btn:hover, .file-btn.active {
+        background: var(--surface-2);
+        color: var(--text);
+        border-color: var(--border);
+      }
+      pre {
+        margin: 0;
+        background: #060a14;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 14px;
+        overflow: auto;
+        max-height: 540px;
+        font-size: 12px;
+        line-height: 1.5;
+        color: #e2e8f0;
+      }
+      code.inline {
+        background: var(--surface-2);
+        padding: 2px 6px;
+        border-radius: 6px;
+        font-size: 12px;
+      }
+      .toggles { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0; font-size: 13px; }
+      label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+      label input { width: auto; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <div class="logo">FT</div>
+        <div>
+          <div style="font-weight:700;font-size:17px;">FloatType – Smart Auto Typer</div>
+          <div style="font-size:12px;color:var(--muted);">Native Android Kotlin + Jetpack Compose Project Explorer</div>
+        </div>
+      </div>
+      <div class="badge">Min SDK 26 • Target SDK 36 • Offline Local-Only</div>
+    </header>
+
+    <main>
+      <div style="display:flex;flex-direction:column;gap:16px;">
+        <div class="card">
+          <h2>Build Android APK</h2>
+          <p>This native Android project lives in <code class="inline">app/</code>. Open it in Android Studio or run Gradle on a machine with Android SDK 36:</p>
+          <pre style="max-height:110px;">./gradlew assembleDebug
+# APK output:
+# app/build/outputs/apk/debug/app-debug.apk</pre>
+        </div>
+
+        <div class="card">
+          <h2>Keyword & Grapheme Parser Tester</h2>
+          <p>Matches <code class="inline">KeywordParser.kt</code> behavior for Bengali, English, and Unicode.</p>
+          <textarea id="kwInput" rows="3">আমি,আমরা,আমাদের,তোমাদের</textarea>
+          <div class="toggles">
+            <label><input type="checkbox" id="sepComma" checked /> Comma (,)</label>
+            <label><input type="checkbox" id="sepNewline" checked /> Newline</label>
+            <label><input type="checkbox" id="sepSemi" /> Semicolon (;)</label>
+          </div>
+          <div id="kwCount" style="font-size:12px;font-weight:600;color:var(--emerald);"></div>
+          <div id="kwChips" class="chips"></div>
+        </div>
+
+        <div class="card">
+          <h2>Project Source Files</h2>
+          <div id="fileList" class="file-list">Loading...</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 id="viewerTitle">Select a Kotlin or XML file</h2>
+        <p id="viewerSubtitle">Inspect the complete native Android implementation.</p>
+        <pre id="codeViewer">Loading source...</pre>
+      </div>
+    </main>
+
+    <script>
+      const kwInput = document.getElementById('kwInput');
+      const sepComma = document.getElementById('sepComma');
+      const sepNewline = document.getElementById('sepNewline');
+      const sepSemi = document.getElementById('sepSemi');
+      const kwCount = document.getElementById('kwCount');
+      const kwChips = document.getElementById('kwChips');
+
+      function updateParserPreview() {
+        const raw = kwInput.value;
+        const delims = [];
+        if (sepComma.checked) delims.push(',');
+        if (sepNewline.checked) delims.push('\\r?\\n');
+        if (sepSemi.checked) delims.push(';');
+        const parts = delims.length
+          ? raw.split(new RegExp(delims.join('|'))).map(s => s.trim()).filter(Boolean)
+          : (raw.trim() ? [raw.trim()] : []);
+        const segmenter = typeof Intl !== 'undefined' && Intl.Segmenter
+          ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+          : null;
+        const firstGraphemes = parts[0] && segmenter
+          ? Array.from(segmenter.segment(parts[0]), s => s.segment).length
+          : (parts[0]?.length || 0);
+        kwCount.textContent = `${parts.length} keywords detected (1st keyword: ${firstGraphemes} graphemes)`;
+        kwChips.innerHTML = '';
+        parts.forEach((p, idx) => {
+          const span = document.createElement('span');
+          span.className = 'chip';
+          span.textContent = `${idx + 1}. ${p}`;
+          kwChips.appendChild(span);
+        });
+      }
+
+      [kwInput, sepComma, sepNewline, sepSemi].forEach(el => el.addEventListener('input', updateParserPreview));
+      updateParserPreview();
+
+      async function loadFiles() {
+        const res = await fetch('/api/files');
+        const data = await res.json();
+        const listEl = document.getElementById('fileList');
+        listEl.innerHTML = '';
+        data.files.forEach((filePath, idx) => {
+          const btn = document.createElement('button');
+          btn.className = 'file-btn' + (idx === 0 ? ' active' : '');
+          btn.textContent = filePath;
+          btn.onclick = () => openFile(filePath, btn);
+          listEl.appendChild(btn);
+        });
+        if (data.files.length > 0) {
+          const preferred = data.files.find(f => f.endsWith('AutoTypingAccessibilityService.kt')) || data.files[0];
+          const preferredBtn = Array.from(listEl.children).find(b => b.textContent === preferred);
+          openFile(preferred, preferredBtn);
+        }
+      }
+
+      async function openFile(filePath, btn) {
+        document.querySelectorAll('.file-btn').forEach(b => b.classList.remove('active'));
+        if (btn) btn.classList.add('active');
+        document.getElementById('viewerTitle').textContent = filePath;
+        const res = await fetch('/api/file?path=' + encodeURIComponent(filePath));
+        const data = await res.json();
+        document.getElementById('codeViewer').textContent = data.content || data.error || '';
+      }
+
+      loadFiles();
+    </script>
+  </body>
+</html>

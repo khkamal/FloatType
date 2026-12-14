@@ -1,0 +1,6 @@
+{
+  "name": "FloatType – Smart Auto Typer",
+  "description": "Native Android floating auto-typing utility with AccessibilityService, customizable delays, Bengali/Unicode support, presets, and local history.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

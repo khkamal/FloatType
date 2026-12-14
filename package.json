@@ -1,0 +1,12 @@
+{
+  "name": "floattype-android-project",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node preview-server.mjs",
+    "build": "node preview-build.mjs",
+    "start": "node preview-server.mjs",
+    "lint": "node --check preview-server.mjs preview-build.mjs"
+  }
+}

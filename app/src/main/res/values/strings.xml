@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">FloatType</string>
+    <string name="app_full_name">FloatType – Smart Auto Typer</string>
+    <string name="accessibility_service_label">FloatType Auto Typer</string>
+    <string name="accessibility_service_description">Allows FloatType to detect the currently focused text input field and type your prepared keywords locally on your device. No data leaves your phone.</string>
+    <string name="overlay_notification_channel_name">Floating Auto Typer</string>
+    <string name="overlay_notification_channel_desc">Keeps the FloatType floating bubble and typing controls active over other apps.</string>
+</resources>

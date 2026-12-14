@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer floating bubble outline -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillAlpha="0.16"
+        android:pathData="M54,24 C70.57,24 84,36.5 84,52 C84,67.5 70.57,80 54,80 L34,80 C29.58,80 26,76.42 26,72 L26,52 C26,36.5 38.54,24 54,24 Z" />
+    <!-- Floating bubble border -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3.2"
+        android:pathData="M54,26 C69.46,26 82,37.64 82,52 C82,66.36 69.46,78 54,78 L34,78 C30.69,78 28,75.31 28,72 L28,52 C28,37.64 39.64,26 54,26 Z" />
+    <!-- Text typing bars -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M38,44 L60,44 C61.66,44 63,45.34 63,47 C63,48.66 61.66,50 60,50 L38,50 C36.34,50 35,48.66 35,47 C35,45.34 36.34,44 38,44 Z" />
+    <path
+        android:fillColor="#FF5EEAD4"
+        android:pathData="M38,55 L52,55 C53.66,55 55,56.34 55,58 C55,59.66 53.66,61 52,61 L38,61 C36.34,61 35,59.66 35,58 C35,56.34 36.34,55 38,55 Z" />
+    <!-- Active typing caret -->
+    <path
+        android:fillColor="#FF34D399"
+        android:pathData="M67,41 L71,41 C71.55,41 72,41.45 72,42 L72,62 C72,62.55 71.55,63 71,63 L67,63 C66.45,63 66,62.55 66,62 L66,42 C66,41.45 66.45,41 67,41 Z" />
+</vector>
