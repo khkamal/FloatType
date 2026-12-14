@@ -1,7 +1,6 @@
 package com.example.floattype.ui
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -159,7 +158,7 @@ fun KeywordEditorScreen(
       shape = RoundedCornerShape(20.dp),
       colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
       elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-      modifier = Modifier.fillMaxWidth().animateContentSize(),
+      modifier = Modifier.fillMaxWidth(),
     ) {
       Column(modifier = Modifier.padding(16.dp)) {
         Row(
@@ -371,7 +370,7 @@ private fun DashboardCard(
     shape = RoundedCornerShape(20.dp),
     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-    modifier = Modifier.fillMaxWidth().animateContentSize(),
+    modifier = Modifier.fillMaxWidth(),
   ) {
     Column(modifier = Modifier.padding(16.dp)) {
       Row(
