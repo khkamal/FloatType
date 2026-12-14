@@ -7,6 +7,8 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.content.res.Configuration
@@ -17,13 +19,20 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.IBinder
 import android.text.TextUtils
+import android.text.Editable
+import android.text.TextWatcher
+import android.text.InputType
 import android.util.DisplayMetrics
 import android.view.Gravity
+import android.view.inputmethod.InputMethodManager
+import android.view.inputmethod.EditorInfo
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.EditText
+import android.widget.ScrollView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -69,6 +78,8 @@ class FloatingOverlayService : Service() {
   private var bubbleDotDrawable: GradientDrawable? = null
 
   private var panelView: LinearLayout? = null
+  private var panelScrollView: ScrollView? = null
+  private var panelEditor: EditText? = null
   private var panelBg: GradientDrawable? = null
   private var panelTitleText: TextView? = null
   private var panelStatusChip: TextView? = null
@@ -378,6 +389,94 @@ class FloatingOverlayService : Service() {
     keywordContainer.addView(keywordTv)
     panel.addView(keywordContainer)
 
+    // Editable shared input: the floating panel edits the same text used by the typing engine.
+    val editorLabel = TextView(this).apply {
+      text = "Typing Text"
+      textSize = 11f
+      typeface = Typeface.DEFAULT_BOLD
+      setTextColor(Color.parseColor("#CBD5E1"))
+      layoutParams = LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT,
+      ).apply { topMargin = dp(10) }
+    }
+    panel.addView(editorLabel)
+
+    val editor = EditText(this).apply {
+      setText(coordinator.editorText.value)
+      setTextColor(Color.WHITE)
+      setHintTextColor(Color.parseColor("#94A3B8"))
+      hint = "Type or paste keywords here…"
+      textSize = 14f
+      gravity = Gravity.TOP or Gravity.START
+      inputType = InputType.TYPE_CLASS_TEXT or
+        InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+        InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+      imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI
+      minLines = 3
+      maxLines = 5
+      setPadding(dp(10), dp(9), dp(10), dp(9))
+      background = GradientDrawable().apply {
+        cornerRadius = dp(10).toFloat()
+        setColor(Color.parseColor("#1AFFFFFF"))
+        setStroke(dp(1), Color.parseColor("#475569"))
+      }
+      isFocusable = true
+      isFocusableInTouchMode = true
+      layoutParams = LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        dp(112),
+      ).apply { topMargin = dp(5) }
+      addTextChangedListener(object : TextWatcher {
+        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+          val value = s?.toString().orEmpty()
+          if (value != coordinator.editorText.value) coordinator.updateEditorText(value)
+        }
+        override fun afterTextChanged(s: Editable?) = Unit
+      })
+    }
+    panel.addView(editor)
+
+    val editorActions = LinearLayout(this).apply {
+      orientation = LinearLayout.HORIZONTAL
+      gravity = Gravity.END or Gravity.CENTER_VERTICAL
+      layoutParams = LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT,
+      ).apply { topMargin = dp(5) }
+    }
+    val pasteBtn = Button(this).apply {
+      text = "PASTE"
+      textSize = 11f
+      minHeight = dp(34)
+      setPadding(dp(12), 0, dp(12), 0)
+      setOnClickListener {
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        val clip: ClipData? = clipboard?.primaryClip
+        val pasted = clip?.takeIf { it.itemCount > 0 }
+          ?.getItemAt(0)?.coerceToText(this@FloatingOverlayService)?.toString()
+        if (!pasted.isNullOrEmpty()) {
+          val start = editor.selectionStart.coerceIn(0, editor.text.length)
+          val end = editor.selectionEnd.coerceIn(0, editor.text.length)
+          editor.text.replace(minOf(start, end), maxOf(start, end), pasted)
+          editor.requestFocus()
+          val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+          imm.showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT)
+        }
+      }
+    }
+    val clearBtn = Button(this).apply {
+      text = "CLEAR"
+      textSize = 11f
+      minHeight = dp(34)
+      setPadding(dp(12), 0, dp(12), 0)
+      setOnClickListener { editor.text.clear() }
+    }
+    editorActions.addView(pasteBtn)
+    editorActions.addView(clearBtn)
+    panel.addView(editorActions)
+
     // Progress bar + counts
     val progressBar =
       ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
@@ -506,8 +605,20 @@ class FloatingOverlayService : Service() {
     btnRow.addView(stopBtn)
     panel.addView(btnRow)
 
+    val panelScroll = ScrollView(this).apply {
+      isFillViewport = false
+      isSmoothScrollingEnabled = true
+      overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+      visibility = View.GONE
+      layoutParams = FrameLayout.LayoutParams(
+        panelWidthPx,
+        minOf(dp(440), (resources.displayMetrics.heightPixels - dp(100)).coerceAtLeast(dp(220))),
+      )
+      addView(panel)
+    }
+
     container.addView(bubble)
-    container.addView(panel)
+    container.addView(panelScroll)
 
     val params =
       WindowManager.LayoutParams(
@@ -515,7 +626,8 @@ class FloatingOverlayService : Service() {
         WindowManager.LayoutParams.WRAP_CONTENT,
         WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-          WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+          WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+          WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
         PixelFormat.TRANSLUCENT,
       ).apply {
         gravity = Gravity.TOP or Gravity.START
@@ -537,6 +649,8 @@ class FloatingOverlayService : Service() {
     bubbleStatusDot = dotView
     bubbleDotDrawable = dotDrawable
     panelView = panel
+    panelScrollView = panelScroll
+    panelEditor = editor
     panelBg = panelBgDrawable
     panelTitleText = titleTv
     panelStatusChip = statusChip
@@ -606,7 +720,26 @@ class FloatingOverlayService : Service() {
     isExpanded = expand
     bubbleView?.visibility = if (expand) View.GONE else View.VISIBLE
     panelView?.visibility = if (expand) View.VISIBLE else View.GONE
+    panelScrollView?.visibility = if (expand) View.VISIBLE else View.GONE
     val params = layoutParams ?: return
+    params.flags = if (expand) {
+      WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+        WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+    } else {
+      WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+        WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+    }
+    params.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+      if (expand) WindowManager.LayoutParams.SOFT_INPUT_STATE_UNCHANGED
+      else WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
+    if (!expand) {
+      (getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
+        ?.hideSoftInputFromWindow(rootContainer?.windowToken, 0)
+      rootContainer?.clearFocus()
+    } else {
+      panelEditor?.post { panelEditor?.requestFocus() }
+    }
     val root = rootContainer ?: return
     root.post {
       clampPositionToScreen(params)
