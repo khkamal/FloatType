@@ -49,12 +49,20 @@ class TypingEngine(
   private var accumulatedElapsedMs: Long = 0L
   private var runSegmentStartMs: Long = 0L
   private var executionJob: Job? = null
+  private var idleRefreshJob: Job? = null
 
   fun updateRawInput(text: String) {
     rawInputText = text
     val currentState = _progress.value.state
     if (currentState == TypingState.IDLE || currentState == TypingState.COMPLETED) {
-      refreshIdleMetrics()
+      idleRefreshJob?.cancel()
+      idleRefreshJob = scope.launch {
+        delay(250)
+        val latestState = _progress.value.state
+        if (latestState == TypingState.IDLE || latestState == TypingState.COMPLETED) {
+          refreshIdleMetrics()
+        }
+      }
     }
   }
 
