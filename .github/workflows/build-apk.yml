@@ -28,12 +28,12 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
+      # GitHub-hosted Ubuntu runners already include Android command-line tools.
+      # Avoid android-actions/setup-android: it requests the removed legacy "tools" package.
       - name: Install Android SDK platform
         run: |
-          sdkmanager "platforms;android-36.1" "build-tools;36.0.0" "platform-tools"
+          yes | sdkmanager --licenses
+          sdkmanager --install "platforms;android-36.1" "build-tools;36.0.0" "platform-tools"
 
       - name: Set up Gradle 9.3.1
         uses: gradle/actions/setup-gradle@v4
