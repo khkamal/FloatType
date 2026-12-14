@@ -44,7 +44,7 @@ import com.example.floattype.ui.MainViewModel
 import com.example.floattype.ui.OnboardingScreen
 import com.example.floattype.ui.PresetsHistoryScreen
 import com.example.floattype.ui.SettingsScreen
-import com.example.floattype.ui.components.TopAppHeader
+import com.example.floattype.components.TopAppHeader
 import com.example.floattype.ui.stringsFor
 import com.example.floattype.util.PermissionManager
 import com.example.ui.theme.FloatTypeTheme
@@ -63,9 +63,7 @@ class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
-    setContent {
-      FloatTypeRoot(viewModel = viewModel)
-    }
+    setContent { FloatTypeRoot(viewModel = viewModel) }
   }
 }
 
@@ -77,8 +75,6 @@ private fun FloatTypeRoot(viewModel: MainViewModel) {
   val snackbarHostState = remember { SnackbarHostState() }
 
   val settings by viewModel.settings.collectAsStateWithLifecycle()
-  val editorText by viewModel.editorText.collectAsStateWithLifecycle()
-  val progress by viewModel.progress.collectAsStateWithLifecycle()
   val presets by viewModel.presets.collectAsStateWithLifecycle()
   val history by viewModel.history.collectAsStateWithLifecycle()
   val floatingModeEnabled by viewModel.floatingModeEnabled.collectAsStateWithLifecycle()
@@ -89,12 +85,9 @@ private fun FloatTypeRoot(viewModel: MainViewModel) {
   var selectedTab by rememberSaveable { mutableStateOf(MainTab.EDITOR) }
   var showOnboardingOverlay by rememberSaveable { mutableStateOf(false) }
 
-  // Refresh permissions whenever user returns from Android Settings
   DisposableEffect(lifecycleOwner) {
     val observer = LifecycleEventObserver { _, event ->
-      if (event == Lifecycle.Event.ON_RESUME) {
-        viewModel.refreshPermissions()
-      }
+      if (event == Lifecycle.Event.ON_RESUME) viewModel.refreshPermissions()
     }
     lifecycleOwner.lifecycle.addObserver(observer)
     onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -108,7 +101,6 @@ private fun FloatTypeRoot(viewModel: MainViewModel) {
 
   FloatTypeTheme(themeMode = settings.themeMode) {
     val isFirstRunOnboarding = !onboardingCompleted || showOnboardingOverlay
-
     Scaffold(
       modifier = Modifier.fillMaxSize(),
       snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
@@ -132,11 +124,9 @@ private fun FloatTypeRoot(viewModel: MainViewModel) {
             }
           },
           onAccessibilityStatusClick = {
+            selectedTab = MainTab.PERMISSIONS
             if (!permissions.accessibilityEnabled) {
-              selectedTab = MainTab.PERMISSIONS
               context.startActivity(PermissionManager.buildAccessibilitySettingsIntent())
-            } else {
-              selectedTab = MainTab.PERMISSIONS
             }
           },
           onCycleTheme = { viewModel.cycleThemeMode() },
@@ -184,15 +174,9 @@ private fun FloatTypeRoot(viewModel: MainViewModel) {
           OnboardingScreen(
             permissions = permissions,
             showContinueButton = true,
-            onOpenOverlaySettings = {
-              context.startActivity(PermissionManager.buildOverlaySettingsIntent(context))
-            },
-            onOpenAccessibilitySettings = {
-              context.startActivity(PermissionManager.buildAccessibilitySettingsIntent())
-            },
-            onOpenAppInfo = {
-              context.startActivity(PermissionManager.buildAppInfoIntent(context))
-            },
+            onOpenOverlaySettings = { context.startActivity(PermissionManager.buildOverlaySettingsIntent(context)) },
+            onOpenAccessibilitySettings = { context.startActivity(PermissionManager.buildAccessibilitySettingsIntent()) },
+            onOpenAppInfo = { context.startActivity(PermissionManager.buildAppInfoIntent(context)) },
             onRequestNotificationPermission = {
               if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -207,38 +191,15 @@ private fun FloatTypeRoot(viewModel: MainViewModel) {
         } else {
           when (selectedTab) {
             MainTab.EDITOR ->
-              KeywordEditorScreen(
+              EditorRoute(
+                viewModel = viewModel,
                 strings = strings,
-                editorText = editorText,
-                settings = settings,
-                progress = progress,
-                permissions = permissions,
-                onEditorTextChange = viewModel::updateEditorText,
-                onPasteClick = {
-                  val pasted = viewModel.pasteFromClipboard()
-                  if (!pasted) {
-                    scope.launch { snackbarHostState.showSnackbar("Clipboard is empty.") }
-                  }
+                onPasteEmpty = {
+                  scope.launch { snackbarHostState.showSnackbar("Clipboard is empty.") }
                 },
-                onClearClick = viewModel::clearEditorText,
-                onSampleClick = viewModel::insertSampleKeywords,
-                onSavePreset = { name ->
-                  viewModel.savePreset(name)
-                  scope.launch { snackbarHostState.showSnackbar("Preset saved.") }
-                },
-                onStartTyping = viewModel::startTyping,
-                onPauseTyping = viewModel::pauseTyping,
-                onResumeTyping = viewModel::resumeTyping,
-                onStopTyping = viewModel::stopTyping,
-                onOpenPermissions = { selectedTab = MainTab.PERMISSIONS },
               )
-
             MainTab.SETTINGS ->
-              SettingsScreen(
-                settings = settings,
-                onUpdateSettings = viewModel::updateSettings,
-              )
-
+              SettingsScreen(settings = settings, onUpdateSettings = viewModel::updateSettings)
             MainTab.PRESETS ->
               PresetsHistoryScreen(
                 presets = presets,
@@ -261,20 +222,13 @@ private fun FloatTypeRoot(viewModel: MainViewModel) {
                 onDeleteHistoryEntry = viewModel::deleteHistoryEntry,
                 onClearHistory = viewModel::clearHistory,
               )
-
             MainTab.PERMISSIONS ->
               OnboardingScreen(
                 permissions = permissions,
                 showContinueButton = false,
-                onOpenOverlaySettings = {
-                  context.startActivity(PermissionManager.buildOverlaySettingsIntent(context))
-                },
-                onOpenAccessibilitySettings = {
-                  context.startActivity(PermissionManager.buildAccessibilitySettingsIntent())
-                },
-                onOpenAppInfo = {
-                  context.startActivity(PermissionManager.buildAppInfoIntent(context))
-                },
+                onOpenOverlaySettings = { context.startActivity(PermissionManager.buildOverlaySettingsIntent(context)) },
+                onOpenAccessibilitySettings = { context.startActivity(PermissionManager.buildAccessibilitySettingsIntent()) },
+                onOpenAppInfo = { context.startActivity(PermissionManager.buildAppInfoIntent(context)) },
                 onRequestNotificationPermission = {
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -288,4 +242,20 @@ private fun FloatTypeRoot(viewModel: MainViewModel) {
       }
     }
   }
+}
+
+@Composable
+private fun EditorRoute(
+  viewModel: MainViewModel,
+  strings: com.example.floattype.ui.UiStrings,
+  onPasteEmpty: () -> Unit,
+) {
+  val editorText by viewModel.editorText.collectAsStateWithLifecycle()
+  KeywordEditorScreen(
+    strings = strings,
+    editorText = editorText,
+    onEditorTextChange = viewModel::updateEditorText,
+    onPasteClick = { if (!viewModel.pasteFromClipboard()) onPasteEmpty() },
+    onClearClick = viewModel::clearEditorText,
+  )
 }
