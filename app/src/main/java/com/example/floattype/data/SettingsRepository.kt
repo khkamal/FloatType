@@ -9,6 +9,8 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.floattype.model.TypingSettings
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,6 +28,8 @@ class SettingsRepository(
     val EDITOR_TEXT = stringPreferencesKey("editor_text")
     val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
   }
+
+  private var editorPersistJob: Job? = null
 
   private val _settings = MutableStateFlow(TypingSettings())
   val settings: StateFlow<TypingSettings> = _settings.asStateFlow()
@@ -82,7 +86,19 @@ class SettingsRepository(
 
   fun setEditorText(text: String) {
     _editorText.value = text
-    scope.launch {
+    editorPersistJob?.cancel()
+    editorPersistJob = scope.launch {
+      delay(350)
+      dataStore.edit { prefs ->
+        prefs[Keys.EDITOR_TEXT] = text
+      }
+    }
+  }
+
+  fun flushEditorText() {
+    editorPersistJob?.cancel()
+    val text = _editorText.value
+    editorPersistJob = scope.launch {
       dataStore.edit { prefs ->
         prefs[Keys.EDITOR_TEXT] = text
       }
